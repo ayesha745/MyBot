@@ -61,9 +61,9 @@
         .dark #loading { background: #131314; color: white; }
         
         /* Mobile Layout Fixes */
-        body { height: 100dvh; overflow: hidden; } /* 100dvh handles mobile address bars */
+        body { height: 100dvh; overflow: hidden; } 
     </style>
-    </head>
+</head>
 <body class="bg-white text-gray-900 dark:bg-dark-bg dark:text-gray-100 transition-colors duration-200">
 
     <div id="loading">
@@ -84,7 +84,9 @@
             <div class="space-y-4">
                 <div>
                     <label class="block text-sm font-medium mb-1">OpenRouter API Key <span class="text-red-500">*</span></label>
-                    <input type="password" id="api-key" placeholder="sk-or-..." class="w-full p-3 rounded-lg border border-gray-200 dark:border-gray-700 dark:bg-dark-input focus:ring-2 focus:ring-blue-500 outline-none transition">
+                    <input type="password" id="api-key" 
+                           value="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"
+                           class="w-full p-3 rounded-lg border border-gray-200 dark:border-gray-700 dark:bg-dark-input focus:ring-2 focus:ring-blue-500 outline-none transition">
                 </div>
                 
                 <div>
@@ -119,10 +121,9 @@
                 </button>
             </div>
 
-            <div class="flex-1 overflow-y-auto px-2 space-y-1" id="chat-history">
-            </div>
+            <div class="flex-1 overflow-y-auto px-2 space-y-1" id="chat-history"></div>
 
-          <div class="p-4 border-t border-gray-200 dark:border-gray-800">
+            <div class="p-4 border-t border-gray-200 dark:border-gray-800">
                 <div class="flex items-center justify-between text-sm text-gray-600 dark:text-gray-400">
                     <button onclick="toggleSettings()" class="flex items-center gap-2 hover:text-gray-900 dark:hover:text-white transition">
                         <i class="fa-solid fa-gear"></i> Settings
@@ -138,7 +139,6 @@
         </aside>
 
         <main class="flex-1 flex flex-col h-full relative w-full bg-white dark:bg-dark-bg">
-            
             <header class="h-16 flex items-center justify-between px-4 border-b border-transparent dark:border-gray-800/50 flex-shrink-0">
                 <div class="flex items-center gap-3">
                     <button onclick="toggleSidebar()" class="lg:hidden p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg">
@@ -163,7 +163,6 @@
 
             <div class="p-4 bg-white dark:bg-dark-bg flex-shrink-0 w-full max-w-3xl mx-auto">
                 <div class="relative flex items-end gap-2 bg-gray-100 dark:bg-dark-surface rounded-3xl p-2 pl-4 border border-transparent focus-within:border-gray-300 dark:focus-within:border-gray-600 transition-colors shadow-sm">
-                    
                     <textarea 
                         id="user-input" 
                         rows="1" 
@@ -172,7 +171,6 @@
                         oninput="autoResize(this)"
                         onkeydown="handleEnter(event)"
                     ></textarea>
-
                     <button 
                         id="send-btn"
                         onclick="sendMessage()" 
@@ -186,6 +184,7 @@
             </div>
         </main>
     </div>
+
     <script>
         /**
          * STATE MANAGEMENT
@@ -194,7 +193,8 @@
             chats: [],
             currentChatId: null,
             settings: {
-                apiKey: "",
+                // Key injected here
+                apiKey: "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",
                 model: "deepseek/deepseek-r1:free",
                 systemPrompt: "You are a helpful, intelligent assistant named Infinity.",
                 theme: "system"
@@ -202,7 +202,6 @@
             isGenerating: false
         };
 
-        // --- DOM Elements ---
         const els = {
             loading: document.getElementById('loading'),
             app: document.getElementById('app'),
@@ -229,34 +228,30 @@
             applyTheme();
             renderSidebar();
             
-            // If no chats, create one
             if (APP_STATE.chats.length === 0) {
-                createNewChat(false); // false = don't render yet
+                createNewChat(false); 
             } else if (!APP_STATE.currentChatId) {
                 APP_STATE.currentChatId = APP_STATE.chats[0].id;
             }
 
             renderMessages();
             
-            // Populate Settings
             els.apiKeyInput.value = APP_STATE.settings.apiKey;
             els.modelInput.value = APP_STATE.settings.model;
             els.systemInput.value = APP_STATE.settings.systemPrompt;
             els.modelBadge.textContent = APP_STATE.settings.model;
 
-            // Remove Loader
             setTimeout(() => {
                 els.loading.style.opacity = '0';
                 setTimeout(() => {
                     els.loading.style.display = 'none';
                     els.app.classList.remove('opacity-0');
-                    if(!APP_STATE.settings.apiKey) toggleSettings(); // Force settings if no key
+                    // Check if key is actually empty (safety check), though we hardcoded it
+                    if(!APP_STATE.settings.apiKey) toggleSettings();
                 }, 500);
             }, 800);
         });
-      /**
-         * STORAGE & PERSISTENCE
-         */
+
         function saveToStorage() {
             localStorage.setItem('infinity_settings', JSON.stringify(APP_STATE.settings));
             localStorage.setItem('infinity_chats', JSON.stringify(APP_STATE.chats));
@@ -266,13 +261,19 @@
             const storedSettings = localStorage.getItem('infinity_settings');
             const storedChats = localStorage.getItem('infinity_chats');
             
-            if (storedSettings) APP_STATE.settings = { ...APP_STATE.settings, ...JSON.parse(storedSettings) };
+            if (storedSettings) {
+                const parsed = JSON.parse(storedSettings);
+                // Only overwrite if local storage has a valid key, otherwise keep hardcoded
+                if (parsed.apiKey && parsed.apiKey.length > 5) {
+                    APP_STATE.settings = { ...APP_STATE.settings, ...parsed };
+                } else {
+                    // Keep hardcoded key, merge other settings
+                    APP_STATE.settings = { ...APP_STATE.settings, ...parsed, apiKey: APP_STATE.settings.apiKey };
+                }
+            }
             if (storedChats) APP_STATE.chats = JSON.parse(storedChats);
         }
 
-        /**
-         * THEME HANDLING
-         */
         function applyTheme() {
             const html = document.documentElement;
             const isDark = APP_STATE.settings.theme === 'dark' || 
@@ -293,9 +294,6 @@
             saveToStorage();
         }
 
-        /**
-         * CHAT MANAGEMENT
-         */
         function createNewChat(render = true) {
             const newChat = {
                 id: Date.now().toString(),
@@ -309,7 +307,7 @@
             if (render) {
                 renderSidebar();
                 renderMessages();
-                if(window.innerWidth < 1024) toggleSidebar(); // Close sidebar on mobile
+                if(window.innerWidth < 1024) toggleSidebar();
                 els.userInput.focus();
             }
         }
@@ -319,8 +317,9 @@
             renderSidebar();
             renderMessages();
             if(window.innerWidth < 1024) toggleSidebar();
-      }
-      function deleteChat(e, id) {
+        }
+
+        function deleteChat(e, id) {
             e.stopPropagation();
             if(!confirm("Delete this chat?")) return;
             
@@ -346,9 +345,6 @@
             }
         }
 
-        /**
-         * RENDERING
-         */
         function renderSidebar() {
             els.chatHistory.innerHTML = APP_STATE.chats.map(chat => `
                 <div onclick="loadChat('${chat.id}')" 
@@ -381,8 +377,9 @@
                 hljs.highlightAll();
             }
             scrollToBottom();
-      }
-      function renderMessageBubble(msg) {
+        }
+
+        function renderMessageBubble(msg) {
             const isUser = msg.role === 'user';
             const content = DOMPurify.sanitize(marked.parse(msg.content));
             
@@ -404,9 +401,6 @@
             `;
         }
 
-        /**
-         * CORE: SEND MESSAGE & STREAMING
-         */
         async function sendMessage() {
             if (APP_STATE.isGenerating) return;
             
@@ -419,7 +413,6 @@
                 return;
             }
 
-            // UI Updates
             els.userInput.value = '';
             els.userInput.style.height = 'auto';
             APP_STATE.isGenerating = true;
@@ -427,22 +420,18 @@
 
             const chat = APP_STATE.chats.find(c => c.id === APP_STATE.currentChatId);
             
-            // 1. Add User Message
             chat.messages.push({ role: 'user', content: text });
             updateChatTitle(chat.id, text);
             renderMessages();
 
-            // 2. Prepare API Request
             const messagesPayload = [
                 { role: "system", content: APP_STATE.settings.systemPrompt },
                 ...chat.messages
             ];
 
-            // 3. Create Placeholder for AI Response
             const tempAiMsgId = Date.now();
             const aiMsgIndex = chat.messages.push({ role: 'assistant', content: '' }) - 1;
             
-            // Render placeholder immediately
             const placeholderHtml = `
                 <div class="flex w-full justify-start animate-pulse" id="temp-${tempAiMsgId}">
                     <div class="flex max-w-[80%] gap-3">
@@ -457,11 +446,10 @@
                             </div>
                         </div>
                     </div>
-                </div>`;
+                    </div>`;
             els.messagesList.insertAdjacentHTML('beforeend', placeholderHtml);
             scrollToBottom();
 
-            // 4. Streaming Fetch
             try {
                 const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
                     method: "POST",
@@ -484,7 +472,6 @@
                 const decoder = new TextDecoder("utf-8");
                 let fullContent = "";
 
-                // Remove loading indicator from DOM before streaming starts rendering
                 document.getElementById(`temp-${tempAiMsgId}`).remove();
 
                 while (true) {
@@ -502,12 +489,7 @@
                                 const json = JSON.parse(jsonStr);
                                 const content = json.choices[0]?.delta?.content || "";
                                 fullContent += content;
-                                
-                                // Update state
                                 chat.messages[aiMsgIndex].content = fullContent;
-                                
-                                // Update UI (Smart Re-render: usually too expensive to re-render all MD every token, 
-                                // but for vanilla JS simplicity without VDOM, we will re-render the last bubble)
                                 updateLastMessage(fullContent);
                                 scrollToBottom();
                             } catch (e) {
@@ -516,9 +498,8 @@
                         }
                     }
                 }
-              // Final save
+                
                 saveToStorage();
-                // Final highlight pass
                 hljs.highlightAll();
 
             } catch (error) {
@@ -530,18 +511,9 @@
                 els.userInput.focus();
             }
         }
-
-        // Helper to update only the last message content to avoid flickering whole list
         function updateLastMessage(content) {
-            // Remove the last rendered bubble if it exists to replace it
             const bubbles = els.messagesList.children;
             if(bubbles.length > 0) {
-                 // Check if last element is user, if so append new AI bubble, else replace last AI bubble
-                 // Since we removed the placeholder, the last item in DOM is the User message usually.
-                 // But we want to construct the AI message.
-                 
-                 // Simpler approach for Vanilla JS Stability: Re-render the specific AI container
-                 // We need a stable ID for the AI message container.
                  let aiContainer = document.getElementById('ai-streaming-response');
                  if(!aiContainer) {
                      const html = `
@@ -565,9 +537,6 @@
             }
         }
 
-        /**
-         * UI UTILITIES
-         */
         function toggleSettings() {
             const isHidden = els.settingsModal.classList.contains('hidden');
             if (isHidden) {
@@ -575,8 +544,9 @@
             } else {
                 els.settingsModal.classList.add('hidden');
             }
-      }
-      function saveSettings() {
+        }
+
+        function saveSettings() {
             APP_STATE.settings.apiKey = els.apiKeyInput.value.trim();
             APP_STATE.settings.model = els.modelInput.value.trim() || "deepseek/deepseek-r1:free";
             APP_STATE.settings.systemPrompt = els.systemInput.value.trim();
@@ -606,7 +576,6 @@
             textarea.style.height = 'auto';
             textarea.style.height = textarea.scrollHeight + 'px';
         }
-
         function handleEnter(e) {
             if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
@@ -614,7 +583,6 @@
             }
         }
 
-        // Global Error Handling
         window.onerror = function(msg, url, line, col, error) {
             console.error("Global Error:", msg, error);
             return false;
